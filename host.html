@@ -350,15 +350,15 @@ document.addEventListener('click',e=>{
   else if(g==='undo')undo();
   else if(g==='mask'){S.hideScores=!S.hideScores;save(true);render()}
   else if(g==='display')document.body.classList.toggle('display');
-  else if(g==='fs'){if(tm.mode!=='up')setMode('up');$('#sw').classList.add('show');tdraw()}
-  else if(g==='swback')$('#sw').classList.remove('show');
+  else if(g==='fs'){if(tm.mode!=='up')setMode('up');if(isGuest())fsLocal=true;else{SW().fs=true;fsHide=false;swPush()}tdraw()}
+  else if(g==='swback'){if(isGuest()){fsHide=true;fsLocal=false}else{SW().fs=false;fsLocal=false;swPush()}tdraw()}
   else if(g==='win'){S.ann=true;hide=false;save(true);render()}
   else if(g==='closewin'){hide=true;if(canW&&!isGuest()&&S.ann){S.ann=false;prevAnn=false;save(true)}render()}
   else if(g==='reset')arm(b,()=>{S.teams.forEach(t=>t.pts={});S.round=1;S.qn=1;S.ann=false;hist=[];save(true);render()},'Tap again to reset');
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur();
-  if(e.key==='Escape'&&$('#sw').classList.contains('show'))$('#sw').classList.remove('show');
+  if(e.key==='Escape'&&$('#sw').classList.contains('show'))document.querySelector('[data-g=swback]').click();
   if(e.key==='Escape'&&$('#win').classList.contains('show'))document.querySelector('[data-g=closewin]').click();
 });
 document.addEventListener('change',e=>{
@@ -399,11 +399,14 @@ function drawLaps(){
   const h=O.map((l,n)=>`<li class="${w.rank&&n===0?'best':''}">${w.rank?'<span class="rk">'+(n+1)+'</span>':''}<input class="lapname" data-i="${l.i}" value="${esc(l.name)}" aria-label="Lap name" ${ed}><b>${lapfmt(l.split)}</b><small>total ${lapfmt(l.ms)}</small></li>`).join('');
   $('#laps').innerHTML=h;$('#swlaps').innerHTML=h;
 }
-let prevRun=false;
+let prevRun=false,prevFs=false,fsHide=false,fsLocal=false;
 function tdraw(){
   const w=SW(),host=swCanW,down=tm.mode==='down';
   if(w.run&&!prevRun&&down&&!tm.run){prevRun=true;setMode('up');return}
   prevRun=w.run;
+  if(w.fs&&!prevFs){prevFs=true;fsHide=false;if(down){setMode('up');return}}
+  if(!w.fs)prevFs=false;
+  $('#sw').classList.toggle('show',(!!w.fs&&!fsHide)||fsLocal);
   let txt;
   if(down){const left=Math.max(0,cdTotal()-cdEl());txt=mmss(Math.ceil(left/1000));
     if(tm.run&&left<=0){cdStop();tm.acc=0;$('#clock').classList.add('done');beep()}}
