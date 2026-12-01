@@ -129,7 +129,7 @@ body.display .score{font-size:clamp(100px,22vw,200px)}
         <button class="btn sm tctl" data-m="up">Stopwatch</button></div>
       <span id="clock">5:00</span>
       <button class="btn pri" id="tgo">Start</button>
-      <button class="btn" id="tlap" hidden>Lap</button>
+      <button class="btn" id="tlap" hidden>Stop</button>
       <button class="btn" id="trs">Reset</button>
       <button class="btn" data-g="fs">Full-screen stopwatch</button>
       <button class="btn" id="trk" aria-pressed="true" hidden>Rank fastest to slowest</button>
@@ -151,7 +151,7 @@ body.display .score{font-size:clamp(100px,22vw,200px)}
 <div id="sw" role="dialog" aria-modal="true" aria-label="Stopwatch">
   <button class="btn sw-back" data-g="swback">‹ Back</button>
   <div id="swclock">0:00.0</div>
-  <div class="swbtns"><button class="btn pri" id="sgo">Start</button><button class="btn" id="slap">Lap</button><button class="btn" id="srs">Reset</button></div>
+  <div class="swbtns"><button class="btn pri" id="sgo">Start</button><button class="btn" id="slap">Stop</button><button class="btn" id="srs">Reset</button></div>
   <div class="row" style="justify-content:center"><button class="btn" id="srt" hidden>Reset time, keep laps</button><button class="btn" id="srk" aria-pressed="true" hidden>Rank fastest to slowest</button></div>
   <ol id="swlaps"></ol>
 </div>
