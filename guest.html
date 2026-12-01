@@ -166,6 +166,14 @@ const CFG={
   HOST_KEY:''                   // secret password for the host (must match the Firebase rules)
 };
 /* ================================================ */
+(function(){try{
+  const q=new URLSearchParams(location.search),m={db:'FIREBASE_URL',room:'ROOM',key:'HOST_KEY'};
+  const st=JSON.parse(localStorage.getItem('sb-cfg-'+ROLE)||'{}');
+  for(const p in m){const v=q.get(p);if(v!==null)st[m[p]]=v;if(st[m[p]])CFG[m[p]]=st[m[p]]}
+  if(ROLE==='guest')CFG.HOST_KEY='';
+  localStorage.setItem('sb-cfg-'+ROLE,JSON.stringify(st));
+}catch(e){}})();
+let syncMsg='';
 const FB=CFG.FIREBASE_URL.replace(/\/$/,'');
 let clkOff=0;const nowMs=()=>Date.now()+clkOff;
 function mkDoc(name,keyed){
@@ -198,7 +206,7 @@ function mkDoc(name,keyed){
       const es=new EventSource(url);
       es.addEventListener('put',e=>{try{const m=JSON.parse(e.data);apply(m.path,m.data,false)}catch(x){}});
       es.addEventListener('patch',e=>{try{const m=JSON.parse(e.data);apply(m.path,m.data,true)}catch(x){}});
-      es.onerror=()=>{err&&err()};
+      es.onerror=()=>{fetch(url).then(r=>{r.ok||(err&&err('Firebase rules block access ('+r.status+')'))}).catch(()=>{err&&err('cannot reach Firebase')})};
     }};
 }
 async function syncClock(){
@@ -234,12 +242,12 @@ function save(now){
   clearTimeout(wt);
   wt=setTimeout(()=>{S.t=Date.now();
     doc.set({s:JSON.stringify(S),by:ME,t:S.t}).then(()=>{failed=false;stat()}).catch(e=>{
-      if(e&&(e.code==='not_granted'||e.code==='revoked'))canW=false;else failed=true;stat();render()})},now?0:150);
+      failed=true;syncMsg=(e&&e.code==='not_granted')?'Firebase rules blocked saving (check the key matches the rules)':'cannot reach Firebase';stat();render()})},now?0:150);
 }
 function stat(){
   const el=$('#stat'),sp=el.querySelector('span');
   el.className=failed?'err':live?'live':'';
-  sp.textContent=isGuest()?(live?(FB?'Live · guest view':'Live · this browser only'):'Connecting to host…'):failed?'Sync problem · saved on this device':!live?'Saved on this device':canW?(FB?'Live · shared across devices':'Live · this browser only'):'Live · view only';
+  sp.textContent=failed?'Sync problem · '+(syncMsg||'saved on this device'):isGuest()?(live?(FB?'Live · guest view':'Live · this browser only'):'Connecting to host…'):!live?'Saved on this device':canW?(FB?'Live · shared across devices':'Live · this browser only'):'Live · view only';
 }
 function renderSafe(){
   const a=document.activeElement;
@@ -252,14 +260,14 @@ async function initSync(){
     db=true;if(ROLE==='guest')canW=false;
     doc=mkDoc('board',true);swdoc=mkDoc('sw',false);
     if(FB)syncClock();
-    swdoc.onSnapshot(sn=>{if(sn.exists){const v=sn.data();if(v&&v.by!==ME&&typeof v.s==='string'){try{SWS=JSON.parse(v.s)}catch(e){}}}},()=>{});
+    swdoc.onSnapshot(sn=>{if(sn.exists){const v=sn.data();if(v&&v.by!==ME&&typeof v.s==='string'){try{SWS=JSON.parse(v.s)}catch(e){}}}},m=>{failed=true;syncMsg=m||'';stat()});
     doc.onSnapshot(snap=>{
       live=true;failed=false;
       if(snap.exists){const v=snap.data();
         if(v&&v.by!==ME&&typeof v.s==='string'){try{S=JSON.parse(v.s);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}renderSafe()}catch(e){}}}
       else if(canW)save(true);
       stat();render();
-    },()=>{failed=true;stat()});
+    },m=>{failed=true;syncMsg=m||'';stat()});
   }catch(e){}
 }
 
@@ -370,9 +378,9 @@ document.addEventListener('change',e=>{
 $('#game').addEventListener('input',e=>{S.game=e.target.value;document.title=S.game||'Scoreboard';save()});
 
 /* ---------- countdown (per device) + stopwatch (shared, host-controlled) ---------- */
-let T={};try{T=JSON.parse(localStorage.getItem('sb-timer'))||{}}catch(e){}
-let tm={mode:T.mode||'down',m:T.m??5,s:T.s??0,acc:0,at:0,run:false};
-const tsave=()=>{try{localStorage.setItem('sb-timer',JSON.stringify({mode:tm.mode,m:tm.m,s:tm.s}))}catch(e){}};
+let T={};try{T=JSON.parse(localStorage.getItem('sb-timer2'))||{}}catch(e){}
+let tm={mode:T.mode||'up',m:T.m??5,s:T.s??0,acc:0,at:0,run:false};
+const tsave=()=>{try{localStorage.setItem('sb-timer2',JSON.stringify({mode:tm.mode,m:tm.m,s:tm.s}))}catch(e){}};
 let SWS={run:false,acc:0,at:0,laps:[],mark:0,rank:true},swdoc=null,swCanW=true;
 const SW=()=>SWS;
 const swEl=()=>{const w=SW();return w.acc+(w.run?Math.max(0,nowMs()-w.at):0)};
@@ -382,7 +390,7 @@ const mmss=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
 const lapfmt=ms=>{const t=Math.floor(ms/100);return mmss(Math.floor(t/10))+'.'+t%10};
 function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),800)}catch(e){}}
 function cdStop(){if(!tm.run)return;tm.acc=cdEl();tm.run=false}
-function swPush(){if(!swdoc)return;swdoc.set({s:JSON.stringify(SWS),by:ME,t:Date.now()}).catch(e=>{if(e&&(e.code==='not_granted'||e.code==='revoked'))swCanW=false;tdraw()})}
+function swPush(){if(!swdoc)return;swdoc.set({s:JSON.stringify(SWS),by:ME,t:Date.now()}).then(()=>{failed=false;stat()}).catch(e=>{failed=true;syncMsg=(e&&e.code==='not_granted')?'Firebase rules blocked the stopwatch (rules not published?)':'cannot reach Firebase';stat();tdraw()})}
 function swCmd(fn){if(!swCanW)return;fn(SW());swPush();tdraw()}
 function drawLaps(){
   const w=SW(),ed=swCanW?'':'readonly';
